@@ -1,0 +1,248 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: ReVonics Dashboard Backend
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: python3.11
+    Environment:
+      Variables:
+        VEHICLES_TABLE: !Ref VehiclesTable
+        PREDICTIONS_TABLE: !Ref PredictionsTable
+        APPOINTMENTS_TABLE: !Ref AppointmentsTable
+        INSIGHTS_TABLE: !Ref InsightsTable
+
+Resources:
+  # DynamoDB Tables
+  VehiclesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ReVonics-Vehicles
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: vehicleId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: vehicleId
+          KeyType: HASH
+
+  PredictionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ReVonics-Predictions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: predictionId
+          AttributeType: S
+        - AttributeName: severity
+          AttributeType: S
+        - AttributeName: predictedDate
+          AttributeType: S
+      KeySchema:
+        - AttributeName: predictionId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: severity-index
+          KeySchema:
+            - AttributeName: severity
+              KeyType: HASH
+            - AttributeName: predictedDate
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  AppointmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ReVonics-Appointments
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: appointmentId
+          AttributeType: S
+        - AttributeName: vehicleId
+          AttributeType: S
+        - AttributeName: scheduledDate
+          AttributeType: S
+      KeySchema:
+        - AttributeName: appointmentId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: vehicleId-index
+          KeySchema:
+            - AttributeName: vehicleId
+              KeyType: HASH
+            - AttributeName: scheduledDate
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  InsightsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ReVonics-Insights
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: failureType
+          AttributeType: S
+      KeySchema:
+        - AttributeName: failureType
+          KeyType: HASH
+
+  # API Gateway
+  ReVonicsApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+
+  # Lambda Functions (placeholders - will be implemented in later tasks)
+  VehiclesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handlers.vehicles_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VehiclesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PredictionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InsightsTable
+      Events:
+        GetVehicles:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/vehicles
+            Method: get
+
+  PredictionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handlers.predictions_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VehiclesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PredictionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InsightsTable
+      Events:
+        GetPredictions:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/predictions
+            Method: get
+
+  AppointmentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handlers.appointments_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VehiclesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PredictionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InsightsTable
+      Events:
+        GetAppointments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/appointments
+            Method: get
+        CreateAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/appointments
+            Method: post
+        UpdateAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/appointments/{id}
+            Method: put
+        DeleteAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/appointments/{id}
+            Method: delete
+
+  InsightsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handlers.insights_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VehiclesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PredictionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InsightsTable
+      Events:
+        GetInsights:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/insights
+            Method: get
+
+  MockDataFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handlers.mock_data_handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VehiclesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PredictionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InsightsTable
+      Events:
+        GenerateData:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ReVonicsApi
+            Path: /api/generate-data
+            Method: post
+
+Outputs:
+  ApiEndpoint:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${ReVonicsApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+  VehiclesTableName:
+    Description: "Vehicles DynamoDB table name"
+    Value: !Ref VehiclesTable
+  PredictionsTableName:
+    Description: "Predictions DynamoDB table name"
+    Value: !Ref PredictionsTable
+  AppointmentsTableName:
+    Description: "Appointments DynamoDB table name"
+    Value: !Ref AppointmentsTable
+  InsightsTableName:
+    Description: "Insights DynamoDB table name"
+    Value: !Ref InsightsTable

@@ -1,0 +1,15 @@
+version = 0.1
+[default]
+[default.deploy]
+[default.deploy.parameters]
+stack_name = "revonics-dashboard"
+s3_prefix = "revonics-dashboard"
+region = "us-east-1"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = ""
+resolve_s3 = true
+confirm_changeset = true
+image_repositories = []
+
+[default.global.parameters]
+region = "us-east-1"
